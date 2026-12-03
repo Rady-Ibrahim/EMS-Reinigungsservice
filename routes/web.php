@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Company\AuthController as CompanyAuthController;
+use App\Http\Controllers\Company\PortalController as CompanyPortalController;
 use App\Http\Controllers\Web\Admin\Auth\LoginController;
 use App\Http\Controllers\Web\Admin\Auth\TwoFactorChallengeController;
 use App\Http\Controllers\Web\Admin\AppointmentController;
@@ -40,11 +42,24 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('guest')->group(function () {
     Route::get('/', fn() => redirect()->route('admin.login'));
     Route::get('/admin/login', [LoginController::class, 'showLoginForm'])->name('admin.login');
-    Route::post('/admin/login', [LoginController::class, 'login'])->name('admin.login.post');
+    Route::post('/admin/login', [LoginController::class, 'login'])
+        ->name('admin.login.post')
+        ->middleware('throttle:5,1');
 
     // Second login step — TOTP challenge (2FA)
     Route::get('/admin/2fa/challenge', [TwoFactorChallengeController::class, 'showChallenge'])->name('admin.2fa.challenge');
     Route::post('/admin/2fa/challenge', [TwoFactorChallengeController::class, 'verify'])->name('admin.2fa.challenge.post');
+});
+
+// ── Company portal (separate session guard) ────────────────────────────
+Route::prefix('company')->name('company.')->group(function () {
+    Route::get('/login', fn() => redirect()->route('admin.login'))->name('login');
+
+    Route::middleware('company.auth')->group(function () {
+        Route::get('/dashboard', [CompanyPortalController::class, 'dashboard'])->name('dashboard');
+        Route::get('/employees/{employee}', [CompanyPortalController::class, 'employee'])->name('employees.show');
+        Route::post('/logout', [CompanyAuthController::class, 'logout'])->name('logout');
+    });
 });
 
 // Alias so Laravel's built-in auth middleware redirect works

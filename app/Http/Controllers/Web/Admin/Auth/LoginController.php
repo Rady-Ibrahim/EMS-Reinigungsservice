@@ -20,10 +20,14 @@ class LoginController extends Controller
     }
 
     /**
-     * Show the admin login form.
+     * Show the shared admin and company login form.
      */
     public function showLoginForm(): View|RedirectResponse
     {
+        if (Auth::guard('company')->check()) {
+            return redirect()->route('company.dashboard');
+        }
+
         if (Auth::check() && Auth::user()->isAdministrator()) {
             return redirect()->route('admin.dashboard');
         }
@@ -32,12 +36,31 @@ class LoginController extends Controller
     }
 
     /**
-     * Handle admin login — web session based.
-     * Non-admin users are rejected here (they use the API endpoint).
+     * Authenticate company accounts first, then administrator accounts.
      */
     public function login(LoginRequest $request): RedirectResponse
     {
-        $user = $this->authService->attemptLogin($request->only('email', 'password'));
+        $credentials = $request->only('email', 'password');
+        $companyGuard = Auth::guard('company');
+
+        if ($companyGuard->attempt($credentials, $request->boolean('remember'))) {
+            $company = $companyGuard->user();
+
+            if (! $company->isActive()) {
+                $companyGuard->logout();
+
+                return back()->withErrors([
+                    'email' => __('auth.inactive'),
+                ])->onlyInput('email');
+            }
+
+            $company->forceFill(['last_login_at' => now()])->save();
+            $request->session()->regenerate();
+
+            return redirect()->route('company.dashboard');
+        }
+
+        $user = $this->authService->attemptLogin($credentials);
 
         if (! $user) {
             return back()->withErrors([

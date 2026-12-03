@@ -839,34 +839,60 @@
 
         .pagination {
             display: flex;
-            gap: .3rem;
+            align-items: center;
+            gap: .35rem;
             margin-top: 1rem;
             flex-wrap: wrap;
         }
 
-        .pagination a,
-        .pagination span,
-        .pagination .disabled span,
-        .pagination .active span {
-            padding: .35rem .7rem;
-            border-radius: 8px;
-            font-size: .8rem;
-            border: 1px solid var(--border);
-            text-decoration: none;
-            color: var(--text-muted);
-            background: var(--panel-2);
+        .pagination > .pagination {
+            display: contents;
         }
 
-        .pagination .active span {
+        .pagination-info {
+            font-size: .78rem;
+            color: var(--text-muted);
+            margin-inline-end: .35rem;
+            white-space: nowrap;
+        }
+
+        .page-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 32px;
+            padding: .35rem .65rem;
+            border-radius: 8px;
+            font-size: .8rem;
+            line-height: 1.2;
+            text-decoration: none;
+            border: 1px solid var(--border);
+            color: var(--text-muted);
+            background: var(--panel-2);
+            transition: border-color .15s, color .15s, background .15s;
+        }
+
+        a.page-btn:hover {
+            border-color: rgba(212, 175, 55, .55);
+            color: var(--gold-light);
+            background: rgba(212, 175, 55, .08);
+        }
+
+        .page-btn.active {
             background: linear-gradient(180deg, var(--gold), #B08A26);
             color: #141008;
             border-color: var(--gold);
             font-weight: 700;
         }
 
-        .pagination a:hover {
-            border-color: rgba(212, 175, 55, .5);
-            color: var(--gold-light);
+        .page-btn.disabled {
+            opacity: .45;
+            cursor: default;
+        }
+
+        .page-btn.dots {
+            border-color: transparent;
+            background: transparent;
         }
 
         /* ── Notification dropdown ────────────────────────────────── */
@@ -1333,7 +1359,8 @@
             \App\Models\AdminNotification::unread()->count() +
             \App\Models\UserNotification::forUser((int) Auth::id())->unread()->count();
         $pendingAdjustments = \App\Models\TimeAdjustmentRequest::pending()->count();
-        $pendingAvailabilityRequests = \App\Models\EmployeeAvailabilityRequest::pending()->count();
+        $pendingAvailabilityRequests = \App\Models\EmployeeAvailabilityRequest::pending()->count()
+            + $pendingAdjustments;
         $openComplaints = \App\Models\Complaint::open()->count();
 
         // ── Live employee status panel ────────────────────────────────

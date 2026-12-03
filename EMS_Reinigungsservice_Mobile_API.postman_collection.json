@@ -1781,7 +1781,7 @@
                                 }
                             }
                         },
-                        "description": "Requires admin approval. Original times are frozen automatically from the execution."
+                        "description": "Requires admin approval. Mobile job_type \"extra\" is normalized to \"extra_auftrag\". Original times are frozen automatically from the execution."
                     }
                 },
                 {

@@ -6,6 +6,7 @@ use App\Enums\EmployeeAvailabilityStatusEnum;
 use App\Enums\ShiftStatusEnum;
 use App\Http\Controllers\Controller;
 use App\Models\EmployeeAvailabilityRequest as AvailabilityRequest;
+use App\Models\TimeAdjustmentRequest;
 use App\Services\ShiftService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,6 +23,10 @@ class EmployeeAvailabilityRequestController extends Controller
                 ->with('user:id,name,company_id')
                 ->orderBy('start_at')
                 ->paginate(25, ['*'], 'pending_page'),
+            'pendingTimeAdjustments' => TimeAdjustmentRequest::pending()
+                ->with('employee:id,name')
+                ->orderBy('client_submitted_at')
+                ->paginate(25, ['*'], 'adjustment_page'),
             'reviewedRequests' => AvailabilityRequest::query()
                 ->where('status', '!=', EmployeeAvailabilityStatusEnum::Pending->value)
                 ->with(['user:id,name,company_id', 'reviewer:id,name'])

@@ -239,6 +239,64 @@ class TimeTrackingTest extends TestCase
         $this->assertNotNull($adjustment->original_end);
     }
 
+    public function test_mobile_extra_time_adjustment_is_visible_and_approvable_in_admin(): void
+    {
+        $employee = User::factory()->mitarbeiter()->create();
+        $admin = User::factory()->administrator()->create();
+        $order = ExtraAuftrag::factory()->create(['created_by' => $admin->id]);
+        $originalStart = now()->subHours(3);
+        $originalEnd = now()->subHour();
+        $requestedStart = now()->subHours(2);
+        $requestedEnd = now();
+        $execution = ExtraAuftragExecution::create([
+            'extra_auftrag_id' => $order->id,
+            'user_id' => $employee->id,
+            'work_start' => $originalStart,
+            'work_end' => $originalEnd,
+            'work_minutes' => 120,
+            'paid_minutes' => 120,
+            'status' => ExtraExecutionStatusEnum::Completed,
+        ]);
+        $reason = 'The recorded task duration needs correction.';
+
+        Sanctum::actingAs($employee);
+        $response = $this->postJson('/api/v1/time-adjustments', [
+            'job_type' => 'extra',
+            'job_id' => $order->id,
+            'requested_start' => $requestedStart->toIso8601String(),
+            'requested_end' => $requestedEnd->toIso8601String(),
+            'reason' => $reason,
+        ])->assertCreated()
+            ->assertJsonPath('data.job_type', 'extra_auftrag')
+            ->assertJsonPath('data.status', 'pending');
+
+        $adjustmentId = $response->json('data.id');
+
+        $this->actingAs($admin)
+            ->get(route('admin.availability-requests.index'))
+            ->assertOk()
+            ->assertSee($reason)
+            ->assertSee(__('availability.time_adjustment_requests'))
+            ->assertSee(route('admin.time-adjustments.approve', $adjustmentId), false);
+
+        $this->actingAs($admin)
+            ->get(route('admin.time-adjustments.index'))
+            ->assertOk()
+            ->assertSee($reason)
+            ->assertSee($requestedStart->format('d.m H:i'))
+            ->assertSee($requestedEnd->format('H:i'))
+            ->assertSee(__('time_page.extra_assignment'));
+
+        $this->post(route('admin.time-adjustments.approve', $adjustmentId))
+            ->assertRedirect(route('admin.time-adjustments.index'))
+            ->assertSessionHas('success');
+
+        $this->assertSame(AdjustmentStatusEnum::Approved, TimeAdjustmentRequest::findOrFail($adjustmentId)->status);
+        $this->assertSame($requestedStart->format('Y-m-d H:i'), $execution->fresh()->work_start->format('Y-m-d H:i'));
+        $this->assertSame($requestedEnd->format('Y-m-d H:i'), $execution->fresh()->work_end->format('Y-m-d H:i'));
+        $this->assertSame(120, (int) $execution->fresh()->work_minutes);
+    }
+
     public function test_original_times_are_captured_from_execution(): void
     {
         $user     = User::factory()->mitarbeiter()->create();

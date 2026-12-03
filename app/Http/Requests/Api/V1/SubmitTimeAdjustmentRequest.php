@@ -9,6 +9,13 @@ class SubmitTimeAdjustmentRequest extends FormRequest
 {
     public function authorize(): bool { return true; }
 
+    protected function prepareForValidation(): void
+    {
+        if ($this->input('job_type') === 'extra') {
+            $this->merge(['job_type' => 'extra_auftrag']);
+        }
+    }
+
     public function rules(): array
     {
         return [

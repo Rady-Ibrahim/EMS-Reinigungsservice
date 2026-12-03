@@ -5,6 +5,11 @@ namespace App\Http\Controllers\Web\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\Employee\StoreEmployeeRequest;
 use App\Http\Requests\Admin\Employee\UpdateEmployeeRequest;
+use App\Models\EmployeeShift;
+use App\Models\ExtraAuftrag;
+use App\Models\FixObjectAssignment;
+use App\Models\FixObjectScheduleAssignment;
+use App\Models\TimeAdjustmentRequest;
 use App\Models\User;
 use App\Services\EmployeeService;
 use Illuminate\Http\RedirectResponse;
@@ -40,8 +45,52 @@ class EmployeeController extends Controller
     {
         // Security: only non-admin users are "employees"
         abort_if($employee->isAdministrator(), 404);
-        $employee->load(['employeeProfile', 'auditLogs.user']);
-        return view('admin.employees.show', compact('employee'));
+
+        $employee->load(['employeeProfile', 'company', 'auditLogs.user']);
+
+        $extraOrders = ExtraAuftrag::forEmployee($employee->id)
+            ->with(['customer:id,name', 'company:id,name'])
+            ->latest('scheduled_date')
+            ->limit(10)
+            ->get();
+
+        $fixAssignments = FixObjectAssignment::forEmployee($employee->id)
+            ->with('fixObject.customer:id,name')
+            ->latest('assigned_from')
+            ->get();
+
+        $scheduleAssignments = FixObjectScheduleAssignment::forUser($employee->id)
+            ->with('schedule.fixObject.customer:id,name')
+            ->latest('id')
+            ->limit(10)
+            ->get();
+
+        $shifts = EmployeeShift::forEmployee($employee->id)
+            ->latest('start_at')
+            ->limit(10)
+            ->get();
+
+        $adjustments = TimeAdjustmentRequest::forEmployee($employee->id)
+            ->with('reviewer:id,name')
+            ->latest()
+            ->limit(10)
+            ->get();
+
+        $monthlyReports = $employee->monthlyReports()
+            ->latest('year')
+            ->latest('month')
+            ->limit(12)
+            ->get();
+
+        return view('admin.employees.show', compact(
+            'employee',
+            'extraOrders',
+            'fixAssignments',
+            'scheduleAssignments',
+            'shifts',
+            'adjustments',
+            'monthlyReports'
+        ));
     }
 
     public function edit(User $employee): View

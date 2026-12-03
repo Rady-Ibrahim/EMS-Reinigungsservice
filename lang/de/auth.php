@@ -2,6 +2,7 @@
 
 return [
     'failed'        => 'Diese Anmeldedaten stimmen nicht mit unseren Aufzeichnungen überein.',
+    'portal_login_hint' => 'Melden Sie sich mit Ihren EMS-Zugangsdaten an. Sie werden automatisch zu Ihrem Portal weitergeleitet.',
     'password'      => 'Das angegebene Passwort ist falsch.',
     'throttle'      => 'Zu viele Anmeldeversuche. Bitte versuchen Sie es in :seconds Sekunden erneut.',
     'login_success' => 'Erfolgreich angemeldet.',

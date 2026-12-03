@@ -27,6 +27,28 @@
             </div>
         </div>
 
+        <div class="form-row">
+            <div class="form-group">
+                <label>{{ __('company.email') }}</label>
+                <input type="email" name="email" value="{{ old('email') }}" autocomplete="off">
+                @error('email')<p class="field-error">{{ $message }}</p>@enderror
+            </div>
+            <div class="form-group">
+                <label>{{ __('company.password') }}</label>
+                <input type="password" name="password" value="{{ old('password') }}" autocomplete="new-password">
+                @error('password')<p class="field-error">{{ $message }}</p>@enderror
+                <small style="color:#64748b">{{ __('company.password_hint') }}</small>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label style="display:flex;align-items:center;gap:.5rem">
+                <input type="hidden" name="is_active" value="0">
+                <input type="checkbox" name="is_active" value="1" {{ old('is_active', true) ? 'checked' : '' }}>
+                {{ __('company.active') }}
+            </label>
+        </div>
+
         <div class="form-group">
             <label>{{ __('company.notes') }}</label>
             <textarea name="notes" rows="3">{{ old('notes') }}</textarea>

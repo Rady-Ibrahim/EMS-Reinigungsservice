@@ -18,6 +18,7 @@
                 <th>{{ __('company.contact_person') }}</th>
                 <th>{{ __('company.phone') }}</th>
                 <th>{{ __('company.employees') }}</th>
+                <th>{{ __('company.account') }}</th>
                 <th>{{ __('company.actions') }}</th>
             </tr>
         </thead>
@@ -39,7 +40,16 @@
                     @endif
                 </td>
                 <td>
+                    @if($company->email)
+                        <div>{{ $company->email }}</div>
+                        <span class="badge {{ $company->is_active ? 'badge-green' : 'badge-red' }}">{{ $company->is_active ? __('company.active') : __('company.inactive') }}</span>
+                    @else
+                        <span class="badge badge-gray">{{ __('company.no_account') }}</span>
+                    @endif
+                </td>
+                <td>
                     <div class="actions">
+                        <a href="{{ route('admin.companies.show', $company) }}" class="btn btn-secondary btn-sm">{{ __('company.view') }}</a>
                         <a href="{{ route('admin.companies.edit', $company) }}" class="btn btn-secondary btn-sm">{{ __('company.edit') }}</a>
                         <form action="{{ route('admin.companies.destroy', $company) }}" method="POST"
                               onsubmit="return confirm('{{ __('company.confirm_delete') }}')" style="display:inline">
@@ -50,7 +60,7 @@
                 </td>
             </tr>
             @empty
-            <tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:2rem">{{ __('company.no_companies') }}</td></tr>
+            <tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:2rem">{{ __('company.no_companies') }}</td></tr>
             @endforelse
         </tbody>
     </table>

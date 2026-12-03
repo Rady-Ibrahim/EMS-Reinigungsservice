@@ -28,10 +28,15 @@ class CompanyController extends Controller
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255', 'unique:companies,name'],
+            'email' => ['nullable', 'email', 'max:255', 'unique:companies,email'],
+            'password' => ['nullable', 'string', 'min:8'],
+            'is_active' => ['sometimes', 'boolean'],
             'contact_person' => ['nullable', 'string', 'max:255'],
             'phone' => ['nullable', 'string', 'max:50'],
             'notes' => ['nullable', 'string'],
         ]);
+
+        $data['is_active'] = $request->boolean('is_active', true);
 
         Company::create($data);
 
@@ -41,7 +46,11 @@ class CompanyController extends Controller
 
     public function show(Company $company)
     {
-        $company->load(['employees' => fn ($q) => $q->orderBy('name')]);
+        $company->load([
+            'employees' => fn ($q) => $q->with('employeeProfile')->orderBy('name'),
+            'fixObjects.customer:id,name',
+            'extraOrders.customer:id,name',
+        ]);
 
         return view('admin.companies.show', compact('company'));
     }
@@ -55,10 +64,21 @@ class CompanyController extends Controller
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255', Rule::unique('companies', 'name')->ignore($company->id)],
+            'email' => ['nullable', 'email', 'max:255', Rule::unique('companies', 'email')->ignore($company->id)],
+            'password' => ['nullable', 'string', 'min:8'],
+            'is_active' => ['sometimes', 'boolean'],
             'contact_person' => ['nullable', 'string', 'max:255'],
             'phone' => ['nullable', 'string', 'max:50'],
             'notes' => ['nullable', 'string'],
         ]);
+
+        if (! $request->filled('password')) {
+            unset($data['password']);
+        }
+
+        if ($request->has('is_active')) {
+            $data['is_active'] = $request->boolean('is_active');
+        }
 
         $company->update($data);
 

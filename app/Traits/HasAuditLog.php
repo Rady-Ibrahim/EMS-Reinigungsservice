@@ -47,6 +47,10 @@ trait HasAuditLog
 
     protected function recordAudit(string $event, array $old, array $new): void
     {
+        $excluded = array_flip($this->getAuditExcluded());
+        $old = array_diff_key($old, $excluded);
+        $new = array_diff_key($new, $excluded);
+
         AuditLog::create([
             'user_id'        => Auth::id(),
             'auditable_type' => static::class,

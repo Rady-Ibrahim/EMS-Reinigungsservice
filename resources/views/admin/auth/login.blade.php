@@ -182,6 +182,7 @@
                 <img src="{{ asset('images/logo-gold.png') }}" alt="{{ 'EMS Reinigungsservice' }}">
                 <h1>EMS Reinigungsservice</h1>
                 <p>{{ __('messages.login') }}</p>
+                <p>{{ __('auth.portal_login_hint') }}</p>
             </div>
 
             @if ($errors->any())
@@ -207,7 +208,7 @@
                             autocomplete="email"
                             autofocus
                             required
-                            placeholder="admin@ems-reinigung.de"
+                            placeholder="name@example.de"
                         >
                     </div>
                     @error('email')

@@ -10,6 +10,7 @@ use App\Observers\FixObjectAssignmentObserver;
 use App\Observers\UserObserver;
 use App\Services\Push\PushChannel;
 use App\Services\Push\PushChannelRouter;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -21,6 +22,9 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Paginator::defaultView('pagination::ems');
+        Paginator::defaultSimpleView('pagination::ems');
+
         User::observe(UserObserver::class);
 
         // Phase 7 — per-user notification engine

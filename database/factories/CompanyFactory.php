@@ -17,6 +17,7 @@ class CompanyFactory extends Factory
             'phone'          => fake()->phoneNumber(),
             'contact_person' => fake()->name(),
             'notes'          => null,
+            'is_active'      => true,
         ];
     }
 }
