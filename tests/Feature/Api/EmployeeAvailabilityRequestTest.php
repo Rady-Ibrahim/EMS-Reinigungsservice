@@ -7,7 +7,10 @@ use App\Models\EmployeeAvailabilityRequest;
 use App\Models\EmployeeShift;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Database\Schema\Blueprint;
 use Laravel\Sanctum\Sanctum;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class EmployeeAvailabilityRequestTest extends TestCase
@@ -69,6 +72,42 @@ class EmployeeAvailabilityRequestTest extends TestCase
             ->assertJsonValidationErrors(['address', 'end_at']);
 
         $this->assertDatabaseCount('employee_availability_requests', 0);
+    }
+
+    public function test_compatibility_migration_adds_missing_columns_to_legacy_table(): void
+    {
+        $employee = User::factory()->mitarbeiter()->create();
+        Schema::drop('employee_availability_requests');
+        Schema::create('employee_availability_requests', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('user_id')->constrained('users');
+            $table->string('status')->default('pending');
+            $table->date('date');
+            $table->text('notes')->nullable();
+            $table->timestamps();
+        });
+
+        $requestId = DB::table('employee_availability_requests')->insertGetId([
+            'user_id' => $employee->id,
+            'status' => 'pending',
+            'date' => '2026-12-10',
+            'notes' => 'Legacy request note',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $migration = require database_path('migrations/2026_12_05_000001_reconcile_employee_availability_request_columns.php');
+        $migration->up();
+
+        $this->assertTrue(Schema::hasColumn('employee_availability_requests', 'start_at'));
+        $this->assertTrue(Schema::hasColumn('employee_availability_requests', 'end_at'));
+        $this->assertTrue(Schema::hasColumn('employee_availability_requests', 'address'));
+        $this->assertDatabaseHas('employee_availability_requests', [
+            'id' => $requestId,
+            'start_at' => '2026-12-10 00:00:00',
+            'end_at' => '2026-12-11 00:00:00',
+            'notes' => 'Legacy request note',
+        ]);
     }
 
     public function test_admin_approval_creates_a_calendar_shift_and_preserves_the_request(): void

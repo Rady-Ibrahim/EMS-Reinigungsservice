@@ -58,7 +58,9 @@ class EmployeeAvailabilityRequestController extends Controller
                     'end_at' => $availabilityRequest->end_at,
                     'work_hours' => round($availabilityRequest->start_at->diffInMinutes($availabilityRequest->end_at) / 60, 2),
                     'all_day' => false,
-                    'notes' => trim($availabilityRequest->address.($availabilityRequest->notes ? "\n".$availabilityRequest->notes : '')),
+                    'notes' => collect([$availabilityRequest->address, $availabilityRequest->notes])
+                        ->filter(fn (?string $note): bool => filled($note))
+                        ->implode("\n"),
                     'status' => ShiftStatusEnum::Planned,
                 ]);
 

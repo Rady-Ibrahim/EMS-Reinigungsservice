@@ -38,7 +38,7 @@
                     <td data-label="{{ __('availability.employee') }}">{{ $availabilityRequest->user?->name ?? '—' }}</td>
                     <td data-label="{{ __('availability.start') }}">{{ $availabilityRequest->start_at->format('d.m.Y H:i') }}</td>
                     <td data-label="{{ __('availability.end') }}">{{ $availabilityRequest->end_at->format('d.m.Y H:i') }}</td>
-                    <td data-label="{{ __('availability.address') }}">{{ $availabilityRequest->address }}</td>
+                    <td data-label="{{ __('availability.address') }}">{{ $availabilityRequest->address ?: '—' }}</td>
                     <td data-label="{{ __('availability.notes') }}">{{ $availabilityRequest->notes ?: '—' }}</td>
                     <td data-label="{{ __('availability.submitted') }}">{{ $availabilityRequest->created_at->format('d.m.Y H:i') }}</td>
                     <td data-label="{{ __('availability.actions') }}">
@@ -147,7 +147,7 @@
                     <td data-label="{{ __('availability.employee') }}">{{ $availabilityRequest->user?->name ?? '—' }}</td>
                     <td data-label="{{ __('availability.start') }}">{{ $availabilityRequest->start_at->format('d.m.Y H:i') }}</td>
                     <td data-label="{{ __('availability.end') }}">{{ $availabilityRequest->end_at->format('d.m.Y H:i') }}</td>
-                    <td data-label="{{ __('availability.address') }}">{{ $availabilityRequest->address }}</td>
+                    <td data-label="{{ __('availability.address') }}">{{ $availabilityRequest->address ?: '—' }}</td>
                     <td data-label="{{ __('availability.status_label') }}">
                         <span class="badge {{ $availabilityRequest->status->value === 'approved' ? 'badge-green' : 'badge-red' }}">
                             {{ $availabilityRequest->status->label() }}
