@@ -31,6 +31,8 @@ class StoreCustomerRequest extends FormRequest
             'locations.*.house_number'         => ['required', 'string', 'max:20'],
             'locations.*.postal_code'          => ['required', 'string', 'max:10'],
             'locations.*.city'                 => ['required', 'string', 'max:100'],
+            'locations.*.latitude'            => ['nullable', 'numeric', 'between:-90,90'],
+            'locations.*.longitude'           => ['nullable', 'numeric', 'between:-180,180'],
             'locations.*.contact_person'       => ['nullable', 'string', 'max:255'],
             'locations.*.contact_phone'        => ['nullable', 'string', 'max:30'],
             'locations.*.access_instructions'  => ['nullable', 'string'],

@@ -8,6 +8,7 @@ use App\Http\Requests\Admin\Location\UpdateLocationRequest;
 use App\Models\Customer;
 use App\Models\CustomerLocation;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class CustomerLocationController extends Controller
@@ -18,9 +19,39 @@ class CustomerLocationController extends Controller
         return view('admin.locations.index', compact('customer', 'locations'));
     }
 
+    public function all(Request $request): View
+    {
+        $locations = CustomerLocation::query()
+            ->with('customer')
+            ->withTrashed()
+            ->when($request->string('q')->isNotEmpty(), function ($query) use ($request) {
+                $q = $request->string('q')->toString();
+                $query->where(function ($inner) use ($q) {
+                    $inner->where('name', 'like', "%{$q}%")
+                        ->orWhere('city', 'like', "%{$q}%")
+                        ->orWhere('street', 'like', "%{$q}%")
+                        ->orWhere('postal_code', 'like', "%{$q}%")
+                        ->orWhereHas('customer', fn ($c) => $c->where('name', 'like', "%{$q}%"));
+                });
+            })
+            ->latest()
+            ->paginate(20)
+            ->withQueryString();
+
+        return view('admin.locations.all', compact('locations'));
+    }
+
     public function create(Customer $customer): View
     {
         return view('admin.locations.create', compact('customer'));
+    }
+
+    public function createGlobal(): View
+    {
+        $customer = null;
+        $customers = Customer::query()->orderBy('name')->get(['id', 'name']);
+
+        return view('admin.locations.create', compact('customer', 'customers'));
     }
 
     public function store(StoreLocationRequest $request, Customer $customer): RedirectResponse
@@ -29,6 +60,18 @@ class CustomerLocationController extends Controller
         $customer->locations()->create($data);
 
         return redirect()->route('admin.customers.locations.index', $customer)
+                         ->with('success', __('messages.success'));
+    }
+
+    public function storeGlobal(StoreLocationRequest $request): RedirectResponse
+    {
+        $data = $request->validated();
+        $customer = Customer::findOrFail($data['customer_id']);
+        unset($data['customer_id']);
+
+        $customer->locations()->create($data);
+
+        return redirect()->route('admin.locations.index')
                          ->with('success', __('messages.success'));
     }
 
@@ -42,7 +85,8 @@ class CustomerLocationController extends Controller
     public function edit(CustomerLocation $location): View
     {
         $customer = $location->customer;
-        return view('admin.locations.edit', compact('customer', 'location'));
+        $customers = Customer::query()->orderBy('name')->get(['id', 'name']);
+        return view('admin.locations.edit', compact('customer', 'location', 'customers'));
     }
 
     public function update(UpdateLocationRequest $request, CustomerLocation $location): RedirectResponse

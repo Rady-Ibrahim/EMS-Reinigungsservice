@@ -72,7 +72,7 @@ class ExtraAuftragController extends Controller
 
     /**
      * POST /api/v1/extra-orders/{id}/travel/start
-     * Any assigned employee can start travel.
+     * Any assigned employee can start travel. Idempotent for retries/double-taps.
      */
     public function startTravel(StartTravelRequest $request, ExtraAuftrag $extraAuftrag): JsonResponse
     {
@@ -82,10 +82,12 @@ class ExtraAuftragController extends Controller
             $request->validated()
         );
 
+        $created = $track->wasRecentlyCreated;
+
         return response()->json([
-            'message' => 'Anfahrt gestartet.',
+            'message' => $created ? 'Anfahrt gestartet.' : 'Anfahrt bereits gestartet.',
             'data'    => $this->formatTravelTrack($track),
-        ], Response::HTTP_CREATED);
+        ], $created ? Response::HTTP_CREATED : Response::HTTP_OK);
     }
 
     /**

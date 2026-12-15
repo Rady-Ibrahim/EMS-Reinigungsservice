@@ -13,11 +13,13 @@ use App\Models\Document;
 use App\Models\ExtraAuftrag;
 use App\Models\ExtraAuftragAssignee;
 use App\Models\ExtraAuftragExecution;
+use App\Models\GpsPoint;
 use App\Models\TravelTrack;
 use App\Models\User;
 use App\Services\ExtraAuftragService;
 use App\Services\TravelTimeCalculatorService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -107,6 +109,102 @@ class ExtraAuftragApiTest extends TestCase
 
         $this->assertNotNull($track['travel_minutes']);
         $this->assertTrue($track['is_paid']); // is_travel_time_paid = true on order
+    }
+
+    public function test_repeated_travel_start_is_idempotent_and_does_not_duplicate_the_track(): void
+    {
+        $employee = User::factory()->mitarbeiter()->create();
+        $order = ExtraAuftrag::factory()->create();
+
+        ExtraAuftragAssignee::create([
+            'extra_auftrag_id' => $order->id,
+            'user_id' => $employee->id,
+            'role_in_order' => AssigneeRoleEnum::Member,
+        ]);
+
+        Sanctum::actingAs($employee);
+
+        $uuid = (string) Str::uuid();
+        $payload = [
+            'offline_uuid'      => $uuid,
+            'gps_departure_lat' => 48.137154,
+            'gps_departure_lng' => 11.576124,
+        ];
+
+        $first = $this->postJson("/api/v1/extra-orders/{$order->id}/travel/start", $payload)
+            ->assertStatus(201)
+            ->assertJsonPath('data.is_paid', false);
+
+        $second = $this->postJson("/api/v1/extra-orders/{$order->id}/travel/start", $payload)
+            ->assertOk();
+
+        $this->assertSame($first->json('data.id'), $second->json('data.id'));
+        $this->assertSame(1, TravelTrack::where('extra_auftrag_id', $order->id)
+            ->where('user_id', $employee->id)
+            ->count());
+    }
+
+    public function test_travel_start_after_arrival_is_a_conflict_not_a_server_error(): void
+    {
+        $employee = User::factory()->mitarbeiter()->create();
+        $order = ExtraAuftrag::factory()->create();
+
+        ExtraAuftragAssignee::create([
+            'extra_auftrag_id' => $order->id,
+            'user_id' => $employee->id,
+            'role_in_order' => AssigneeRoleEnum::Member,
+        ]);
+
+        Sanctum::actingAs($employee);
+
+        $this->postJson("/api/v1/extra-orders/{$order->id}/travel/start")->assertStatus(201);
+        $this->postJson("/api/v1/extra-orders/{$order->id}/travel/arrive")->assertOk();
+
+        $this->postJson("/api/v1/extra-orders/{$order->id}/travel/start")
+            ->assertStatus(409);
+
+        $this->assertSame(1, TravelTrack::where('extra_auftrag_id', $order->id)
+            ->where('user_id', $employee->id)
+            ->count());
+    }
+
+    public function test_duplicate_gps_point_offline_uuid_is_handled_idempotently(): void
+    {
+        $employee = User::factory()->mitarbeiter()->create();
+        $order = ExtraAuftrag::factory()->create();
+
+        ExtraAuftragAssignee::create([
+            'extra_auftrag_id' => $order->id,
+            'user_id' => $employee->id,
+            'role_in_order' => AssigneeRoleEnum::Member,
+        ]);
+
+        Sanctum::actingAs($employee);
+
+        $trackResponse = $this->postJson("/api/v1/extra-orders/{$order->id}/travel/start");
+        $trackId = $trackResponse->json('data.id');
+        $offlineUuid = (string) Str::uuid();
+        $point = [
+            'latitude'     => 48.137154,
+            'longitude'    => 11.576124,
+            'recorded_at'  => now()->toIso8601String(),
+            'offline_uuid' => $offlineUuid,
+        ];
+
+        $first = $this->postJson("/api/v1/travel-tracks/{$trackId}/gps", $point)
+            ->assertStatus(201)
+            ->assertJsonPath('data.offline_uuid', $offlineUuid);
+
+        $this->postJson("/api/v1/travel-tracks/{$trackId}/gps", $point)
+            ->assertOk()
+            ->assertJsonPath('data.id', $first->json('data.id'));
+
+        $batch = $this->postJson("/api/v1/travel-tracks/{$trackId}/gps/batch", [
+            'points' => [$point, $point],
+        ])->assertStatus(201);
+
+        $this->assertSame(0, $batch->json('points_created'));
+        $this->assertSame(1, GpsPoint::where('travel_track_id', $trackId)->count());
     }
 
     public function test_travel_minutes_frozen_regardless_of_order_setting_change(): void

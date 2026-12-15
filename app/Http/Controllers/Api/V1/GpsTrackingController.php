@@ -34,17 +34,19 @@ class GpsTrackingController extends Controller
         }
 
         $point = $this->gpsService->recordPoint($travelTrack, $request->validated());
+        $created = $point->wasRecentlyCreated;
 
         return response()->json([
-            'message' => 'GPS-Punkt gespeichert.',
+            'message' => $created ? 'GPS-Punkt gespeichert.' : 'GPS-Punkt bereits vorhanden.',
             'data'    => [
                 'id'              => $point->id,
                 'latitude'        => $point->latitude,
                 'longitude'       => $point->longitude,
                 'recorded_at'     => $point->recorded_at->toIso8601String(),
                 'accuracy_meters' => $point->accuracy_meters,
+                'offline_uuid'    => $point->offline_uuid,
             ],
-        ], Response::HTTP_CREATED);
+        ], $created ? Response::HTTP_CREATED : Response::HTTP_OK);
     }
 
     /**

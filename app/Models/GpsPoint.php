@@ -18,6 +18,7 @@ class GpsPoint extends Model
         'longitude',
         'recorded_at',
         'accuracy_meters',
+        'offline_uuid',
         'created_at',
     ];
 

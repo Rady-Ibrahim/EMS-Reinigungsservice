@@ -1,6 +1,7 @@
-<?php
+﻿<?php
 
 return [
+    'title'               => 'Locations',
     'name'                => 'Location name *',
     'address'             => 'Address',
     'street'              => 'Street *',
@@ -26,6 +27,18 @@ return [
     'category'            => 'Category',
     'download'            => 'Download',
     'no_documents'        => 'No documents uploaded yet.',
+    'coordinates'         => 'Coordinates',
+    'latitude'            => 'Latitude',
+    'longitude'           => 'Longitude',
+    'map_hint'            => 'Click the map or drag the marker to set coordinates. Manual input updates the marker automatically.',
+    'geocode_from_address'=> 'Get coordinates from address',
+    'clear_coordinates'   => 'Clear coordinates',
+    'geocode_loading'     => 'Looking up address...',
+    'geocode_found'       => 'Coordinates applied.',
+    'geocode_not_found'   => 'No coordinates found for this address.',
+    'geocode_failed'      => 'Address lookup failed. Please enter coordinates manually.',
+    'geocode_missing_address' => 'Please enter street, postal code, or city first.',
+    'open_in_google_maps' => 'Open in Google Maps',
     'document' => [
         'untitled'       => 'Untitled document',
         'not_found'      => 'Document not found.',
@@ -40,3 +53,4 @@ return [
         'upload'         => 'Upload',
     ],
 ];
+

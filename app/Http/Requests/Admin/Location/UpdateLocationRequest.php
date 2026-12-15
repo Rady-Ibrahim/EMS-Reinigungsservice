@@ -14,6 +14,7 @@ class UpdateLocationRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'customer_id'         => ['nullable', 'integer', 'exists:customers,id'],
             'name'                => ['required', 'string', 'max:255'],
             'street'              => ['required', 'string', 'max:255'],
             'house_number'        => ['required', 'string', 'max:20'],

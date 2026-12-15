@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\GpsPoint;
 use App\Models\TravelTrack;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
 
 /**
@@ -19,32 +20,60 @@ class GpsTrackingService
 
     /**
      * Record a single GPS breadcrumb point during travel.
-     * Does NOT block invalid points — logs with accuracy for later review.
+     * Idempotent when offline_uuid is provided (offline sync / retries).
      */
     public function recordPoint(TravelTrack $track, array $data): GpsPoint
     {
-        return GpsPoint::create([
+        $payload = [
             'travel_track_id' => $track->id,
             'user_id'         => $track->user_id,
             'latitude'        => $data['latitude'],
             'longitude'       => $data['longitude'],
             'recorded_at'     => $data['recorded_at'] ?? now(),
             'accuracy_meters' => $data['accuracy_meters'] ?? null,
+            'offline_uuid'    => $data['offline_uuid'] ?? null,
             'created_at'      => now(),
-        ]);
+        ];
+
+        $offlineUuid = $payload['offline_uuid'] ?? null;
+        if ($offlineUuid) {
+            $existing = GpsPoint::where('travel_track_id', $track->id)
+                ->where('offline_uuid', $offlineUuid)
+                ->first();
+            if ($existing) {
+                return $existing;
+            }
+        }
+
+        try {
+            return GpsPoint::create($payload);
+        } catch (QueryException $e) {
+            if ($offlineUuid && $this->isUniqueConstraintViolation($e)) {
+                $existing = GpsPoint::where('travel_track_id', $track->id)
+                    ->where('offline_uuid', $offlineUuid)
+                    ->first();
+                if ($existing) {
+                    return $existing;
+                }
+            }
+
+            throw $e;
+        }
     }
 
     /**
      * Batch-record multiple GPS points (used for offline sync).
-     * Points are inserted in recorded_at order.
+     * Points are inserted in recorded_at order. Duplicate offline_uuid points are
+     * ignored so retries/double-syncs are safe.
      *
-     * @param  array  $points  — each: {latitude, longitude, recorded_at, accuracy_meters?}
-     * @return int  Number of points inserted
+     * @param  array  $points  — each: {latitude, longitude, recorded_at, accuracy_meters?, offline_uuid?}
+     * @return int  Number of points newly inserted
      */
     public function recordBatch(TravelTrack $track, array $points): int
     {
         $rows = [];
         $now  = now()->toDateTimeString();
+        $seenUuids = [];
 
         // Sort by recorded_at before insert
         usort($points, fn($a, $b) => strtotime($a['recorded_at']) - strtotime($b['recorded_at']));
@@ -54,6 +83,14 @@ class GpsTrackingService
                 continue;
             }
 
+            $offlineUuid = $point['offline_uuid'] ?? null;
+            if ($offlineUuid) {
+                if (isset($seenUuids[$offlineUuid])) {
+                    continue;
+                }
+                $seenUuids[$offlineUuid] = true;
+            }
+
             $rows[] = [
                 'travel_track_id' => $track->id,
                 'user_id'         => $track->user_id,
@@ -61,6 +98,7 @@ class GpsTrackingService
                 'longitude'       => $point['longitude'],
                 'recorded_at'     => \Carbon\Carbon::parse($point['recorded_at'])->format('Y-m-d H:i:s'),
                 'accuracy_meters' => $point['accuracy_meters'] ?? null,
+                'offline_uuid'    => $offlineUuid,
                 'created_at'      => $now,
             ];
         }
@@ -69,8 +107,32 @@ class GpsTrackingService
             return 0;
         }
 
-        GpsPoint::insert($rows);
-        return count($rows);
+        $existingUuids = [];
+        $uuids = array_values(array_filter(array_column($rows, 'offline_uuid')));
+        if (! empty($uuids)) {
+            $existingUuids = GpsPoint::where('travel_track_id', $track->id)
+                ->whereIn('offline_uuid', $uuids)
+                ->pluck('offline_uuid')
+                ->all();
+            $existingUuids = array_flip($existingUuids);
+        }
+
+        $rows = array_values(array_filter($rows, function (array $row) use ($existingUuids): bool {
+            $uuid = $row['offline_uuid'] ?? null;
+            return ! $uuid || ! isset($existingUuids[$uuid]);
+        }));
+
+        if (empty($rows)) {
+            return 0;
+        }
+
+        // insertOrIgnore keeps this safe under concurrent retries / race conditions.
+        return GpsPoint::insertOrIgnore($rows);
+    }
+
+    private function isUniqueConstraintViolation(QueryException $e): bool
+    {
+        return $e->getCode() === '23000' || (int) ($e->errorInfo[1] ?? 0) === 1062;
     }
 
     // ── Distance calculation ───────────────────────────────────────────────

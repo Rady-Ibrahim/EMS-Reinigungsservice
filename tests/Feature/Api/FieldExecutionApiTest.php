@@ -14,6 +14,7 @@ use App\Services\AuthService;
 use App\Services\ExtraAuftragService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -179,12 +180,14 @@ class FieldExecutionApiTest extends TestCase
         Storage::disk('local')->assertExists($photoPath);
         $response->assertJsonPath('data.before_photos.1', $photoUrl);
 
+        Auth::forgetGuards();
         $this->withToken($this->token($worker))
             ->get($photoUrl)
             ->assertOk()
             ->assertHeader('content-type', 'image/png');
 
         $outsider = User::factory()->mitarbeiter()->create();
+        Auth::forgetGuards();
         $this->withToken($this->token($outsider))
             ->get($photoUrl)
             ->assertNotFound();

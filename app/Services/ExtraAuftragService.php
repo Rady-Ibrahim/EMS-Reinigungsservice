@@ -11,9 +11,11 @@ use App\Models\ExtraAuftragAssignee;
 use App\Models\ExtraAuftragExecution;
 use App\Models\TravelTrack;
 use Carbon\Carbon;
+use Illuminate\Database\QueryException;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\Response;
 
 class ExtraAuftragService
 {
@@ -96,39 +98,70 @@ class ExtraAuftragService
 
     /**
      * Employee starts travel to the job site (Anfahrt starten).
+     *
+     * Idempotent: a retry / double-tap returns the existing active track instead of
+     * crashing on the uniq_travel_per_employee constraint. A finished track cannot
+     * be restarted.
      */
     public function startTravel(ExtraAuftrag $order, int $userId, array $data): TravelTrack
     {
         $this->assertAssigned($order, $userId);
 
-        // Ensure employee has an execution record in 'travelling' state
         $this->ensureExecution($order, $userId);
 
-        return TravelTrack::create([
-            'extra_auftrag_id'   => $order->id,
-            'user_id'            => $userId,
-            'departure_at'       => $data['departure_at'] ?? now(),
-            'gps_departure_lat'  => $data['gps_departure_lat'] ?? null,
-            'gps_departure_lng'  => $data['gps_departure_lng'] ?? null,
-            'is_paid'            => false, // frozen to false until arrival
-            'offline_uuid'       => $data['offline_uuid'] ?? null,
-        ]);
+        $existing = $this->findTravelTrack($order, $userId, $data['offline_uuid'] ?? null);
+
+        if ($existing) {
+            if ($existing->hasArrived()) {
+                abort(Response::HTTP_CONFLICT, 'Anfahrt wurde bereits abgeschlossen und kann nicht erneut gestartet werden.');
+            }
+
+            return $existing;
+        }
+
+        try {
+            return TravelTrack::create([
+                'extra_auftrag_id'   => $order->id,
+                'user_id'            => $userId,
+                'departure_at'       => $data['departure_at'] ?? now(),
+                'gps_departure_lat'  => $data['gps_departure_lat'] ?? null,
+                'gps_departure_lng'  => $data['gps_departure_lng'] ?? null,
+                'is_paid'            => false, // frozen to false until arrival
+                'offline_uuid'       => $data['offline_uuid'] ?? null,
+            ]);
+        } catch (QueryException $e) {
+            // Race-condition / retry safety: another request created the row first.
+            if (! $this->isUniqueConstraintViolation($e)) {
+                throw $e;
+            }
+
+            $track = $this->findTravelTrack($order, $userId, $data['offline_uuid'] ?? null);
+
+            if ($track && ! $track->hasArrived()) {
+                return $track;
+            }
+
+            abort(Response::HTTP_CONFLICT, 'Anfahrt wurde bereits erfasst.');
+        }
     }
 
     /**
      * Employee arrives at the job site (Ankunft).
      * Freezes travel_minutes and is_paid from order settings.
+     * Idempotent: a repeated arrival call returns the already-recorded track.
      */
     public function recordArrival(ExtraAuftrag $order, int $userId, array $data): TravelTrack
     {
         $this->assertAssigned($order, $userId);
 
-        $track = TravelTrack::where('extra_auftrag_id', $order->id)
-                             ->where('user_id', $userId)
-                             ->firstOrFail();
+        $track = $this->findTravelTrack($order, $userId, $data['offline_uuid'] ?? null);
+
+        if (! $track) {
+            abort(Response::HTTP_UNPROCESSABLE_ENTITY, 'Anfahrt wurde noch nicht gestartet.');
+        }
 
         if ($track->hasArrived()) {
-            throw new \RuntimeException('Arrival already recorded.');
+            return $track;
         }
 
         $arrivalAt      = $data['arrival_at'] ?? now();
@@ -837,6 +870,30 @@ class ExtraAuftragService
                 'checklist_items' => $order->checklist_template ?? [],
             ]
         );
+    }
+
+    private function findTravelTrack(ExtraAuftrag $order, int $userId, ?string $offlineUuid = null): ?TravelTrack
+    {
+        if ($offlineUuid) {
+            $byUuid = TravelTrack::where('extra_auftrag_id', $order->id)
+                ->where('user_id', $userId)
+                ->where('offline_uuid', $offlineUuid)
+                ->first();
+
+            if ($byUuid) {
+                return $byUuid;
+            }
+        }
+
+        return TravelTrack::where('extra_auftrag_id', $order->id)
+            ->where('user_id', $userId)
+            ->first();
+    }
+
+    private function isUniqueConstraintViolation(QueryException $e): bool
+    {
+        // MySQL 1062 / SQLSTATE 23000 integrity constraint violation
+        return $e->getCode() === '23000' || (int) ($e->errorInfo[1] ?? 0) === 1062;
     }
 
     private function getLeaderExecution(ExtraAuftrag $order, int $userId): ExtraAuftragExecution

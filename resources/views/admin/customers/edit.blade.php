@@ -66,6 +66,8 @@
             'house_number' => $l->house_number,
             'postal_code' => $l->postal_code,
             'city' => $l->city,
+            'latitude' => $l->latitude,
+            'longitude' => $l->longitude,
             'contact_person' => $l->contact_person,
             'contact_phone' => $l->contact_phone,
             'access_instructions' => $l->access_instructions,

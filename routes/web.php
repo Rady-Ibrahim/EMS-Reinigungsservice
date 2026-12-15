@@ -88,6 +88,9 @@ Route::middleware(['auth', 'role:administrator'])->prefix('admin')->name('admin.
     })->name('api.customers.locations');
 
     // ── Customer Locations (nested) ───────────────────────────────────────
+    Route::get('locations', [CustomerLocationController::class, 'all'])->name('locations.index');
+    Route::get('locations/create', [CustomerLocationController::class, 'createGlobal'])->name('locations.create');
+    Route::post('locations', [CustomerLocationController::class, 'storeGlobal'])->name('locations.store');
     Route::resource('customers.locations', CustomerLocationController::class)
          ->shallow(); // generates non-nested routes for show/edit/update/destroy
 

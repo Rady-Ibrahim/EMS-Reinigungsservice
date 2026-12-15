@@ -18,11 +18,37 @@
             <tr><td style="color:var(--text-muted)">{{ __('locations.contact_person') }}</td><td>{{ $location->contact_person ?? '—' }}</td></tr>
             <tr><td style="color:var(--text-muted)">{{ __('locations.contact_phone') }}</td><td>{{ $location->contact_phone ?? '—' }}</td></tr>
             <tr><td style="color:var(--text-muted)">{{ __('locations.working_hours') }}</td><td>{{ $location->working_hours_start ?? '—' }} – {{ $location->working_hours_end ?? '—' }}</td></tr>
+            <tr><td style="color:var(--text-muted)">{{ __('locations.latitude') }}</td><td>{{ $location->latitude ?? '—' }}</td></tr>
+            <tr><td style="color:var(--text-muted)">{{ __('locations.longitude') }}</td><td>{{ $location->longitude ?? '—' }}</td></tr>
             <tr><td style="color:var(--text-muted)">{{ __('locations.status') }}</td><td>
                 @if($location->is_active)<span class="badge badge-green">{{ __('locations.active') }}</span>
                 @else<span class="badge badge-gray">{{ __('locations.inactive') }}</span>@endif
             </td></tr>
         </table>
+        @if(! is_null($location->latitude) && ! is_null($location->longitude))
+        <div style="margin-top:1rem;display:flex;gap:.75rem;align-items:center;flex-wrap:wrap">
+            <a href="https://www.google.com/maps?q={{ $location->latitude }},{{ $location->longitude }}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">{{ __('locations.open_in_google_maps') }}</a>
+            <span style="font-size:.8rem;color:var(--text-faint)">{{ $location->latitude }}, {{ $location->longitude }}</span>
+        </div>
+        <div id="locationShowMap" style="height:260px;margin-top:.75rem;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--bg-soft)"></div>
+        <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+        <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+        <script>
+        (function () {
+            const el = document.getElementById('locationShowMap');
+            if (!el || typeof L === 'undefined') return;
+            const lat = {{ (float) $location->latitude }};
+            const lng = {{ (float) $location->longitude }};
+            const map = L.map(el, { scrollWheelZoom: false }).setView([lat, lng], 16);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 19,
+                attribution: '&copy; OpenStreetMap'
+            }).addTo(map);
+            L.marker([lat, lng]).addTo(map);
+            setTimeout(function () { map.invalidateSize(); }, 50);
+        })();
+        </script>
+        @endif
         @if($location->access_instructions)
         <div style="margin-top:1rem;padding:.75rem;background:var(--bg-soft);border-radius:8px;font-size:.85rem">
             <strong>{{ __('locations.access_instructions') }}</strong><br>{{ $location->access_instructions }}

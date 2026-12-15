@@ -1527,6 +1527,10 @@
                         class="nav-link {{ request()->routeIs('admin.customers*') ? 'active' : '' }}">
                         <span class="nav-ico">👥</span> {{ __('messages.customers.title') }}
                     </a>
+                    <a href="{{ route('admin.locations.index') }}"
+                        class="nav-link {{ request()->routeIs('admin.locations*') ? 'active' : '' }}">
+                        <span class="nav-ico">📍</span> {{ __('locations.title') }}
+                    </a>
                     <a href="{{ route('admin.employees.index') }}"
                         class="nav-link {{ request()->routeIs('admin.employees*') ? 'active' : '' }}">
                         <span class="nav-ico">🧑‍🔧</span> {{ __('messages.employees.title') }}
